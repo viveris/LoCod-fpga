@@ -106,4 +106,4 @@ write_cfgmem -force -format bin -interface smapx32 -disablebitswap -loadbit "up 
  
 
 # End
-#exit 0
+exit 0
