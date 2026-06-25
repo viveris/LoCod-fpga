@@ -78,6 +78,9 @@ switch $target {
 	enclustra {
 		source enclustra/configure_project_enclustra.tcl
 	} 
+	pynqz2 {
+		source pynqz2/configure_project_pynqz2.tcl
+	} 
 	default {
 		puts "$target not available"
 		break
@@ -99,6 +102,8 @@ wait_on_run impl_1
 open_run impl_1
 write_bitstream -force fpga.bit
 
+write_cfgmem -force -format bin -interface smapx32 -disablebitswap -loadbit "up 0 fpga.bit" fpga.bin
+ 
 
 # End
-exit 0
+#exit 0
