@@ -101,7 +101,6 @@ wait_on_run impl_1
 # Writing bitstream
 open_run impl_1
 write_bitstream -force fpga.bit
-
 write_cfgmem -force -format bin -interface smapx32 -disablebitswap -loadbit "up 0 fpga.bit" fpga.bin
  
 

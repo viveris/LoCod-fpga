@@ -1,9 +1,7 @@
 locod-vivado_*
 .Xil
+NA/
+vivado_*.str
 fpga.bit
 fpga.bin
 fpga.prm
-
-NA/
-
-vivado_*.str
