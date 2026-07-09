@@ -1,6 +1,6 @@
 # LoCod bitstream generation for Xilinx targets
 
-This file will present the steps to generate a bitstream for a Xilinx target using Vivado 2022.1. For the moment, targets availables are the Ultra96 board and Enclustra Mercury+ XU7-6EG.
+This file will present the steps to generate a bitstream for a Xilinx target using Vivado 2022.1. For the moment, targets availables are the Ultra96 board, Enclustra Mercury+ XU7-6EG and Pynq-Z2.
 
 <br>
 
@@ -19,7 +19,7 @@ To generate the Vivado project, first run in this directory the script [**genera
 vivado -mode tcl -nojournal -nolog -source generate_vivado_project.tcl -tclargs ${TARGET}
 ```
 
-The targets currently available are: `ultra96`, `enclustra`
+The targets currently available are: `ultra96`, `enclustra`, `pynqz2`
 
 This script will create a Vivado 2022.1 project named **locod-vivado_${TARGET}**, with all the LoCod FPGA design ready to generate the bitstream.
 
