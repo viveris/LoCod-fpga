@@ -36,9 +36,10 @@ set_property target_language VHDL [current_project]
 
 
 # Importing target specific source files
-add_files {	pynqz2/src/top_pynqz2.vhd }
+add_files -fileset sources_1 {	pynqz2/src/top_pynqz2.vhd }
+add_files -fileset constrs_1  {	pynqz2/src/PYNQ-Z2_v1.0.xdc }
 
-	
+
 # Setting top module	
 set_property top top_pynqz2 [current_fileset]
 

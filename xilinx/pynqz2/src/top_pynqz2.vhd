@@ -37,10 +37,14 @@ use UNISIM.VCOMPONENTS.ALL;
 use work.locod_pkg.all;
 
 entity top_pynqz2 is
+port (
+    led : out STD_LOGIC_VECTOR(3 downto 0)
+);
 end top_pynqz2;
 
 architecture Behavioral of top_pynqz2 is
 
+constant FCLK0_FREQ         : integer := 100000000;
 constant S_AXI_ADDR_WIDTH   : integer := 32;
 constant S_AXI_DATA_WIDTH   : integer := 32;
 constant S_AXI_ID_WIDTH     : integer := 12;
@@ -49,7 +53,10 @@ constant M_AXI_DATA_WIDTH   : integer := 32;
 constant M_AXI_ID_WIDTH     : integer := 6;
 constant BASE_ADDRESS       : std_logic_vector(AXIL_ADDR_WIDTH-1 downto 0) := x"43C00000";
 
+signal counter              : integer := 0;
+
 signal clk                  : std_logic;
+signal clk_1hz              : std_logic;
 signal peripheral_rstn      : std_logic_vector(0 downto 0);
 
 
@@ -413,5 +420,24 @@ port map (
     S_AXI_GP0_wvalid => M_AXI_wvalid,
     S_AXI_GP0_wid => M_AXI_wid
 );
-    
+
+-- Blink LED
+
+led(0) <= clk_1hz;
+led(1) <= '0';
+led(2) <= '0';
+led(3) <= '0';
+
+process(clk)
+begin
+    if rising_edge(clk) then
+        if counter = (FCLK0_FREQ/2)-1 then
+            counter <= 0;
+            clk_1hz <= not clk_1hz;
+        else
+            counter <= counter + 1;
+        end if;
+    end if;
+end process;
+
 end Behavioral;
