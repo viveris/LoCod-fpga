@@ -1,10 +1,11 @@
 image:
-    name: docker-registry:443/embedded/locod-tb:latest
+    name: ${DOCKER_REGISTRY_URL}/locod-tb:latest
 
 
 test_axi_reg:
     tags:
         - docker
+        - EmbeddedML
 
     script:
         - cd src/axi_reg/tb/
@@ -20,6 +21,7 @@ test_axi_reg:
 test_axi_interconnect:
     tags:
         - docker
+        - EmbeddedML
 
     script:
         - cd src/axi_interconnect/tb/
@@ -35,6 +37,7 @@ test_axi_interconnect:
 test_axi_axil_adapter:
     tags:
         - docker
+        - EmbeddedML
 
     script:
         - cd src/axi_axil_adapter/tb/
