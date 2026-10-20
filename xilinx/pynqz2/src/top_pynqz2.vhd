@@ -51,10 +51,8 @@ constant FCLK0_FREQ         : integer := 100000000;
 constant S_AXI_ADDR_WIDTH   : integer := 32;
 constant S_AXI_DATA_WIDTH   : integer := 32;
 constant S_AXI_ID_WIDTH     : integer := 12;
-constant M_AXI_ADDR_WIDTH   : integer := 32;
-constant M_AXI_DATA_WIDTH   : integer := 32;
-constant M_AXI_ID_WIDTH     : integer := 6;
 constant BASE_ADDRESS       : std_logic_vector(AXIL_ADDR_WIDTH-1 downto 0) := x"43C00000";
+constant NB_ACCELERATORS    : integer := 8;  -- must match the number of accelerators (and of S0x_AXI_0 ports of the block design)
 
 signal counter              : integer := 0;
 
@@ -63,7 +61,10 @@ signal clk_1hz              : std_logic;
 signal peripheral_rstn      : std_logic_vector(0 downto 0);
 
 
-signal M_AXI_wid            : std_logic_vector(M_AXI_ID_WIDTH-1 downto 0);
+-- AXI4-Lite buses between the accelerators (inside locod_top) and the
+-- Xilinx AXI Interconnect (inside the block design)
+signal axil_out             : AXI4Lite_m_to_s_array(NB_ACCELERATORS-1 downto 0);
+signal axil_in              : AXI4Lite_s_to_m_array(NB_ACCELERATORS-1 downto 0);
 
 
 
@@ -71,15 +72,11 @@ signal M_AXI_wid            : std_logic_vector(M_AXI_ID_WIDTH-1 downto 0);
 signal S_AXI_awlen_ps : std_logic_vector(3 downto 0);
 signal S_AXI_arlen_ps : std_logic_vector(3 downto 0);
 
-signal M_AXI_awlen_ps : std_logic_vector(3 downto 0);
-signal M_AXI_arlen_ps : std_logic_vector(3 downto 0);
 
 -- AWLOCK/ARLOCK côté PS7 (2 bits)
 signal S_AXI_awlock_ps : std_logic_vector(1 downto 0);
 signal S_AXI_arlock_ps : std_logic_vector(1 downto 0);
 
-signal M_AXI_awlock_ps : std_logic_vector(1 downto 0);
-signal M_AXI_arlock_ps : std_logic_vector(1 downto 0);
 
 
 
@@ -87,15 +84,11 @@ signal M_AXI_arlock_ps : std_logic_vector(1 downto 0);
 signal S_AXI_awlen : std_logic_vector(7 downto 0);
 signal S_AXI_arlen : std_logic_vector(7 downto 0);
 
-signal M_AXI_awlen : std_logic_vector(7 downto 0);
-signal M_AXI_arlen : std_logic_vector(7 downto 0);
 
 -- AWLOCK/ARLOCK côté LoCod (1 bit)
 signal S_AXI_awlock : std_logic;
 signal S_AXI_arlock : std_logic;
 
-signal M_AXI_awlock : std_logic;
-signal M_AXI_arlock : std_logic;
 
 
 
@@ -145,52 +138,6 @@ signal S_AXI_rlast          : std_logic;
 signal S_AXI_rvalid         : std_logic;
 signal S_AXI_rready         : std_logic;
 
-signal M_AXI_awid  	        : std_logic_vector(M_AXI_ID_WIDTH-1 downto 0);
-signal M_AXI_awaddr         : std_logic_vector(M_AXI_ADDR_WIDTH-1 downto 0);
-
---signal M_AXI_awlen          : std_logic_vector(3 downto 0);
-
-signal M_AXI_awsize         : std_logic_vector(2 downto 0);
-signal M_AXI_awburst        : std_logic_vector(1 downto 0);
-
---signal M_AXI_awlock         : std_logic_vector(1 downto 0);
-
-signal M_AXI_awcache        : std_logic_vector(3 downto 0);
-signal M_AXI_awprot         : std_logic_vector(2 downto 0);
-signal M_AXI_awqos          : std_logic_vector(3 downto 0);
-signal M_AXI_awvalid        : std_logic;
-signal M_AXI_awready        : std_logic;
-signal M_AXI_wdata          : std_logic_vector(M_AXI_DATA_WIDTH-1 downto 0);
-signal M_AXI_wstrb          : std_logic_vector((M_AXI_DATA_WIDTH/8)-1 downto 0);
-signal M_AXI_wlast          : std_logic;
-signal M_AXI_wvalid         : std_logic;
-signal M_AXI_wready         : std_logic;
-signal M_AXI_bid 		    : std_logic_vector(M_AXI_ID_WIDTH-1 downto 0);
-signal M_AXI_bresp          : std_logic_vector(1 downto 0);
-signal M_AXI_bvalid         : std_logic;
-signal M_AXI_bready         : std_logic;
-signal M_AXI_arid  	        : std_logic_vector(M_AXI_ID_WIDTH-1 downto 0);
-signal M_AXI_araddr         : std_logic_vector(M_AXI_ADDR_WIDTH-1 downto 0);
-
---signal M_AXI_arlen          : std_logic_vector(3 downto 0);
-
-signal M_AXI_arsize         : std_logic_vector(2 downto 0);
-signal M_AXI_arburst        : std_logic_vector(1 downto 0);
-
---signal M_AXI_arlock         : std_logic_vector(1 downto 0);
-
-signal M_AXI_arcache        : std_logic_vector(3 downto 0);
-signal M_AXI_arprot         : std_logic_vector(2 downto 0);
-signal M_AXI_arqos          : std_logic_vector(3 downto 0);
-signal M_AXI_arvalid        : std_logic;
-signal M_AXI_arready        : std_logic;
-signal M_AXI_rid 		    : std_logic_vector(M_AXI_ID_WIDTH-1 downto 0);
-signal M_AXI_rdata          : std_logic_vector(M_AXI_DATA_WIDTH-1 downto 0);
-signal M_AXI_rresp          : std_logic_vector(1 downto 0);
-signal M_AXI_rlast          : std_logic;
-signal M_AXI_rvalid         : std_logic;
-signal M_AXI_rready         : std_logic;
-
 
 signal top_gpio_rtl_0_tri_i : std_logic_vector ( 31 downto 0 );
 signal top_gpio_rtl_0_tri_o : std_logic_vector ( 31 downto 0 );
@@ -210,22 +157,13 @@ begin
 S_AXI_awlen <= "0000" & S_AXI_awlen_ps;
 S_AXI_arlen <= "0000" & S_AXI_arlen_ps;
 
--- LoCod (8 bits) -> PS7 (4 bits)
-M_AXI_awlen_ps <= M_AXI_awlen(3 downto 0);
-M_AXI_arlen_ps <= M_AXI_arlen(3 downto 0);
 
 -- PS7 (2 bits) -> LoCod (1 bit)
 S_AXI_awlock <= S_AXI_awlock_ps(0);
 S_AXI_arlock <= S_AXI_arlock_ps(0);
 
--- LoCod (1 bit) -> PS7 (2 bits)
-M_AXI_awlock_ps <= "0" & M_AXI_awlock;
-M_AXI_arlock_ps <= "0" & M_AXI_arlock;
 
 
--- Affectation par défaut de M_AXI_wid
---M_AXI_wid <= (others => "0");
-M_AXI_wid <= M_AXI_awid(M_AXI_wid'range);
 
 
 
@@ -234,9 +172,6 @@ generic map(
     S_AXI_ADDR_WIDTH    => S_AXI_ADDR_WIDTH,
     S_AXI_DATA_WIDTH    => S_AXI_DATA_WIDTH,
     S_AXI_ID_WIDTH      => S_AXI_ID_WIDTH,
-    M_AXI_ADDR_WIDTH    => M_AXI_ADDR_WIDTH,
-    M_AXI_DATA_WIDTH    => M_AXI_DATA_WIDTH,
-    M_AXI_ID_WIDTH      => M_AXI_ID_WIDTH,
     BASE_ADDRESS        => BASE_ADDRESS
 )
 port map(
@@ -293,43 +228,9 @@ port map(
 	S_AXI_rvalid        => S_AXI_rvalid,
 	S_AXI_rready        => S_AXI_rready,
 
-    M_AXI_awid  	    => M_AXI_awid,
-	M_AXI_awaddr        => M_AXI_awaddr,
-	M_AXI_awlen         => M_AXI_awlen,
-	M_AXI_awsize        => M_AXI_awsize,
-	M_AXI_awburst       => M_AXI_awburst,
-	M_AXI_awlock        => M_AXI_awlock,
-	M_AXI_awcache       => M_AXI_awcache,
-	M_AXI_awprot        => M_AXI_awprot,
-	M_AXI_awqos         => M_AXI_awqos,
-	M_AXI_awvalid       => M_AXI_awvalid,
-	M_AXI_awready       => M_AXI_awready,
-	M_AXI_wdata         => M_AXI_wdata,
-	M_AXI_wstrb         => M_AXI_wstrb,
-	M_AXI_wlast         => M_AXI_wlast,
-	M_AXI_wvalid        => M_AXI_wvalid,
-	M_AXI_wready        => M_AXI_wready,
-	M_AXI_bid 		    => M_AXI_bid,
-	M_AXI_bresp         => M_AXI_bresp,
-	M_AXI_bvalid        => M_AXI_bvalid,
-	M_AXI_bready        => M_AXI_bready,
-	M_AXI_arid  	    => M_AXI_arid,
-	M_AXI_araddr        => M_AXI_araddr,
-	M_AXI_arlen         => M_AXI_arlen,
-	M_AXI_arsize        => M_AXI_arsize,
-	M_AXI_arburst       => M_AXI_arburst,
-	M_AXI_arlock        => M_AXI_arlock,
-	M_AXI_arcache       => M_AXI_arcache,
-	M_AXI_arprot        => M_AXI_arprot,
-	M_AXI_arqos         => M_AXI_arqos ,
-	M_AXI_arvalid       => M_AXI_arvalid,
-	M_AXI_arready       => M_AXI_arready,
-	M_AXI_rid 		    => M_AXI_rid,
-	M_AXI_rdata         => M_AXI_rdata,
-	M_AXI_rresp         => M_AXI_rresp,
-	M_AXI_rlast         => M_AXI_rlast,
-	M_AXI_rvalid        => M_AXI_rvalid,
-	M_AXI_rready        => M_AXI_rready
+    -- AXI4-Lite masters of the accelerators (data road)
+    M_AXIL_out_array    => axil_out,
+    M_AXIL_in_array     => axil_in
 );
 
 
@@ -384,52 +285,167 @@ port map (
     M_AXI_GP0_wstrb => S_AXI_wstrb,
     M_AXI_GP0_wvalid(0) => S_AXI_wvalid,
 
-    S_AXI_GP0_araddr => M_AXI_araddr,
-    S_AXI_GP0_arburst => M_AXI_arburst,
-    S_AXI_GP0_arcache => M_AXI_arcache,
-    S_AXI_GP0_arid => M_AXI_arid,
-
-    --adaptation
-    S_AXI_GP0_arlen => M_AXI_arlen_ps,
-    S_AXI_GP0_arlock => M_AXI_arlock_ps,
-
-    S_AXI_GP0_arprot => M_AXI_arprot,
-    S_AXI_GP0_arqos => M_AXI_arqos,
-    S_AXI_GP0_arready => M_AXI_arready,
-    S_AXI_GP0_arsize => M_AXI_arsize,
-    --S_AXI_GP0_aruser => '0',
-    S_AXI_GP0_arvalid => M_AXI_arvalid,
-    S_AXI_GP0_awaddr => M_AXI_awaddr,
-    S_AXI_GP0_awburst => M_AXI_awburst,
-    S_AXI_GP0_awcache => M_AXI_awcache,
-    S_AXI_GP0_awid => M_AXI_awid,
-
-    --adaptation
-    S_AXI_GP0_awlen => M_AXI_awlen_ps,
-    S_AXI_GP0_awlock => M_AXI_awlock_ps,
-
-    S_AXI_GP0_awprot => M_AXI_awprot,
-    S_AXI_GP0_awqos => M_AXI_awqos,
-    S_AXI_GP0_awready => M_AXI_awready,
-    S_AXI_GP0_awsize => M_AXI_awsize,
-    --S_AXI_GP0_awuser => '0',
-    S_AXI_GP0_awvalid => M_AXI_awvalid,
-    S_AXI_GP0_bid => M_AXI_bid,
-    S_AXI_GP0_bready => M_AXI_bready,
-    S_AXI_GP0_bresp => M_AXI_bresp,
-    S_AXI_GP0_bvalid => M_AXI_bvalid,
-    S_AXI_GP0_rdata => M_AXI_rdata,
-    S_AXI_GP0_rid => M_AXI_rid,
-    S_AXI_GP0_rlast => M_AXI_rlast,
-    S_AXI_GP0_rready => M_AXI_rready,
-    S_AXI_GP0_rresp => M_AXI_rresp,
-    S_AXI_GP0_rvalid => M_AXI_rvalid,
-    S_AXI_GP0_wdata => M_AXI_wdata,
-    S_AXI_GP0_wlast => M_AXI_wlast,
-    S_AXI_GP0_wready => M_AXI_wready,
-    S_AXI_GP0_wstrb => M_AXI_wstrb,
-    S_AXI_GP0_wvalid => M_AXI_wvalid,
-    S_AXI_GP0_wid => M_AXI_wid,
+    -- Accelerators (AXI4-Lite masters) -> Xilinx AXI Interconnect -> PS S_AXI_GP0 -> DDR
+    -- accelerator 0
+    S00_AXI_0_araddr           => axil_out(0).araddr,
+    S00_AXI_0_arprot           => axil_out(0).arprot,
+    S00_AXI_0_arready       => axil_in(0).arready,
+    S00_AXI_0_arvalid       => axil_out(0).arvalid,
+    S00_AXI_0_awaddr           => axil_out(0).awaddr,
+    S00_AXI_0_awprot           => axil_out(0).awprot,
+    S00_AXI_0_awready       => axil_in(0).awready,
+    S00_AXI_0_awvalid       => axil_out(0).awvalid,
+    S00_AXI_0_bready        => axil_out(0).bready,
+    S00_AXI_0_bresp            => axil_in(0).bresp,
+    S00_AXI_0_bvalid        => axil_in(0).bvalid,
+    S00_AXI_0_rdata            => axil_in(0).rdata,
+    S00_AXI_0_rready        => axil_out(0).rready,
+    S00_AXI_0_rresp            => axil_in(0).rresp,
+    S00_AXI_0_rvalid        => axil_in(0).rvalid,
+    S00_AXI_0_wdata            => axil_out(0).wdata,
+    S00_AXI_0_wready        => axil_in(0).wready,
+    S00_AXI_0_wstrb            => axil_out(0).wstrb,
+    S00_AXI_0_wvalid        => axil_out(0).wvalid,
+    -- accelerator 1
+    S01_AXI_0_araddr           => axil_out(1).araddr,
+    S01_AXI_0_arprot           => axil_out(1).arprot,
+    S01_AXI_0_arready       => axil_in(1).arready,
+    S01_AXI_0_arvalid       => axil_out(1).arvalid,
+    S01_AXI_0_awaddr           => axil_out(1).awaddr,
+    S01_AXI_0_awprot           => axil_out(1).awprot,
+    S01_AXI_0_awready       => axil_in(1).awready,
+    S01_AXI_0_awvalid       => axil_out(1).awvalid,
+    S01_AXI_0_bready        => axil_out(1).bready,
+    S01_AXI_0_bresp            => axil_in(1).bresp,
+    S01_AXI_0_bvalid        => axil_in(1).bvalid,
+    S01_AXI_0_rdata            => axil_in(1).rdata,
+    S01_AXI_0_rready        => axil_out(1).rready,
+    S01_AXI_0_rresp            => axil_in(1).rresp,
+    S01_AXI_0_rvalid        => axil_in(1).rvalid,
+    S01_AXI_0_wdata            => axil_out(1).wdata,
+    S01_AXI_0_wready        => axil_in(1).wready,
+    S01_AXI_0_wstrb            => axil_out(1).wstrb,
+    S01_AXI_0_wvalid        => axil_out(1).wvalid,
+    -- accelerator 2
+    S02_AXI_0_araddr           => axil_out(2).araddr,
+    S02_AXI_0_arprot           => axil_out(2).arprot,
+    S02_AXI_0_arready       => axil_in(2).arready,
+    S02_AXI_0_arvalid       => axil_out(2).arvalid,
+    S02_AXI_0_awaddr           => axil_out(2).awaddr,
+    S02_AXI_0_awprot           => axil_out(2).awprot,
+    S02_AXI_0_awready       => axil_in(2).awready,
+    S02_AXI_0_awvalid       => axil_out(2).awvalid,
+    S02_AXI_0_bready        => axil_out(2).bready,
+    S02_AXI_0_bresp            => axil_in(2).bresp,
+    S02_AXI_0_bvalid        => axil_in(2).bvalid,
+    S02_AXI_0_rdata            => axil_in(2).rdata,
+    S02_AXI_0_rready        => axil_out(2).rready,
+    S02_AXI_0_rresp            => axil_in(2).rresp,
+    S02_AXI_0_rvalid        => axil_in(2).rvalid,
+    S02_AXI_0_wdata            => axil_out(2).wdata,
+    S02_AXI_0_wready        => axil_in(2).wready,
+    S02_AXI_0_wstrb            => axil_out(2).wstrb,
+    S02_AXI_0_wvalid        => axil_out(2).wvalid,
+    -- accelerator 3
+    S03_AXI_0_araddr           => axil_out(3).araddr,
+    S03_AXI_0_arprot           => axil_out(3).arprot,
+    S03_AXI_0_arready       => axil_in(3).arready,
+    S03_AXI_0_arvalid       => axil_out(3).arvalid,
+    S03_AXI_0_awaddr           => axil_out(3).awaddr,
+    S03_AXI_0_awprot           => axil_out(3).awprot,
+    S03_AXI_0_awready       => axil_in(3).awready,
+    S03_AXI_0_awvalid       => axil_out(3).awvalid,
+    S03_AXI_0_bready        => axil_out(3).bready,
+    S03_AXI_0_bresp            => axil_in(3).bresp,
+    S03_AXI_0_bvalid        => axil_in(3).bvalid,
+    S03_AXI_0_rdata            => axil_in(3).rdata,
+    S03_AXI_0_rready        => axil_out(3).rready,
+    S03_AXI_0_rresp            => axil_in(3).rresp,
+    S03_AXI_0_rvalid        => axil_in(3).rvalid,
+    S03_AXI_0_wdata            => axil_out(3).wdata,
+    S03_AXI_0_wready        => axil_in(3).wready,
+    S03_AXI_0_wstrb            => axil_out(3).wstrb,
+    S03_AXI_0_wvalid        => axil_out(3).wvalid,
+    -- accelerator 4
+    S04_AXI_0_araddr           => axil_out(4).araddr,
+    S04_AXI_0_arprot           => axil_out(4).arprot,
+    S04_AXI_0_arready       => axil_in(4).arready,
+    S04_AXI_0_arvalid       => axil_out(4).arvalid,
+    S04_AXI_0_awaddr           => axil_out(4).awaddr,
+    S04_AXI_0_awprot           => axil_out(4).awprot,
+    S04_AXI_0_awready       => axil_in(4).awready,
+    S04_AXI_0_awvalid       => axil_out(4).awvalid,
+    S04_AXI_0_bready        => axil_out(4).bready,
+    S04_AXI_0_bresp            => axil_in(4).bresp,
+    S04_AXI_0_bvalid        => axil_in(4).bvalid,
+    S04_AXI_0_rdata            => axil_in(4).rdata,
+    S04_AXI_0_rready        => axil_out(4).rready,
+    S04_AXI_0_rresp            => axil_in(4).rresp,
+    S04_AXI_0_rvalid        => axil_in(4).rvalid,
+    S04_AXI_0_wdata            => axil_out(4).wdata,
+    S04_AXI_0_wready        => axil_in(4).wready,
+    S04_AXI_0_wstrb            => axil_out(4).wstrb,
+    S04_AXI_0_wvalid        => axil_out(4).wvalid,
+    -- accelerator 5
+    S05_AXI_0_araddr           => axil_out(5).araddr,
+    S05_AXI_0_arprot           => axil_out(5).arprot,
+    S05_AXI_0_arready       => axil_in(5).arready,
+    S05_AXI_0_arvalid       => axil_out(5).arvalid,
+    S05_AXI_0_awaddr           => axil_out(5).awaddr,
+    S05_AXI_0_awprot           => axil_out(5).awprot,
+    S05_AXI_0_awready       => axil_in(5).awready,
+    S05_AXI_0_awvalid       => axil_out(5).awvalid,
+    S05_AXI_0_bready        => axil_out(5).bready,
+    S05_AXI_0_bresp            => axil_in(5).bresp,
+    S05_AXI_0_bvalid        => axil_in(5).bvalid,
+    S05_AXI_0_rdata            => axil_in(5).rdata,
+    S05_AXI_0_rready        => axil_out(5).rready,
+    S05_AXI_0_rresp            => axil_in(5).rresp,
+    S05_AXI_0_rvalid        => axil_in(5).rvalid,
+    S05_AXI_0_wdata            => axil_out(5).wdata,
+    S05_AXI_0_wready        => axil_in(5).wready,
+    S05_AXI_0_wstrb            => axil_out(5).wstrb,
+    S05_AXI_0_wvalid        => axil_out(5).wvalid,
+    -- accelerator 6
+    S06_AXI_0_araddr           => axil_out(6).araddr,
+    S06_AXI_0_arprot           => axil_out(6).arprot,
+    S06_AXI_0_arready       => axil_in(6).arready,
+    S06_AXI_0_arvalid       => axil_out(6).arvalid,
+    S06_AXI_0_awaddr           => axil_out(6).awaddr,
+    S06_AXI_0_awprot           => axil_out(6).awprot,
+    S06_AXI_0_awready       => axil_in(6).awready,
+    S06_AXI_0_awvalid       => axil_out(6).awvalid,
+    S06_AXI_0_bready        => axil_out(6).bready,
+    S06_AXI_0_bresp            => axil_in(6).bresp,
+    S06_AXI_0_bvalid        => axil_in(6).bvalid,
+    S06_AXI_0_rdata            => axil_in(6).rdata,
+    S06_AXI_0_rready        => axil_out(6).rready,
+    S06_AXI_0_rresp            => axil_in(6).rresp,
+    S06_AXI_0_rvalid        => axil_in(6).rvalid,
+    S06_AXI_0_wdata            => axil_out(6).wdata,
+    S06_AXI_0_wready        => axil_in(6).wready,
+    S06_AXI_0_wstrb            => axil_out(6).wstrb,
+    S06_AXI_0_wvalid        => axil_out(6).wvalid,
+    -- accelerator 7
+    S07_AXI_0_araddr           => axil_out(7).araddr,
+    S07_AXI_0_arprot           => axil_out(7).arprot,
+    S07_AXI_0_arready       => axil_in(7).arready,
+    S07_AXI_0_arvalid       => axil_out(7).arvalid,
+    S07_AXI_0_awaddr           => axil_out(7).awaddr,
+    S07_AXI_0_awprot           => axil_out(7).awprot,
+    S07_AXI_0_awready       => axil_in(7).awready,
+    S07_AXI_0_awvalid       => axil_out(7).awvalid,
+    S07_AXI_0_bready        => axil_out(7).bready,
+    S07_AXI_0_bresp            => axil_in(7).bresp,
+    S07_AXI_0_bvalid        => axil_in(7).bvalid,
+    S07_AXI_0_rdata            => axil_in(7).rdata,
+    S07_AXI_0_rready        => axil_out(7).rready,
+    S07_AXI_0_rresp            => axil_in(7).rresp,
+    S07_AXI_0_rvalid        => axil_in(7).rvalid,
+    S07_AXI_0_wdata            => axil_out(7).wdata,
+    S07_AXI_0_wready        => axil_in(7).wready,
+    S07_AXI_0_wstrb            => axil_out(7).wstrb,
+    S07_AXI_0_wvalid        => axil_out(7).wvalid,
     gpio_rtl_0_tri_i => top_gpio_rtl_0_tri_i,
     gpio_rtl_0_tri_o => top_gpio_rtl_0_tri_o,
     gpio_rtl_0_tri_t => top_gpio_rtl_0_tri_t,
