@@ -32,6 +32,10 @@
 # Set the default block design name
 set bd_name bd_soc_wrapper_pynqz2
 
+# Number of accelerators = number of AXI4 buses (M<n>_AXI_* of locod_top) coming into the block design.
+# It has to match the number of M<n>_AXI_* port sets of locod_top and of top_pynqz2.vhd.
+set NB_ACC 8
+
 # Create block design
 create_bd_design $bd_name
 
@@ -47,7 +51,10 @@ CONFIG.NUM_WRITE_OUTSTANDING {8} \
 CONFIG.PROTOCOL {AXI3} \
 ] $M_AXI_GP0
 
-set S_AXI_GP0 [ create_bd_intf_port -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 S_AXI_GP0 ]
+# Accelerator AXI4 buses: one slave interface port per accelerator (S_AXI_ACC<n>), straight from the Bambu m_axi master.
+# Optional signals (cache, lock, prot, qos, region) are not used: the Bambu bus does not need them.
+for {set i 0} {$i < $NB_ACC} {incr i} {
+set S_AXI_ACC [ create_bd_intf_port -mode Slave -vlnv xilinx.com:interface:aximm_rtl:1.0 S_AXI_ACC$i ]
 set_property -dict [ list \
 CONFIG.ADDR_WIDTH {32} \
 CONFIG.ARUSER_WIDTH {0} \
@@ -56,27 +63,29 @@ CONFIG.BUSER_WIDTH {0} \
 CONFIG.DATA_WIDTH {32} \
 CONFIG.HAS_BRESP {1} \
 CONFIG.HAS_BURST {1} \
-CONFIG.HAS_CACHE {1} \
-CONFIG.HAS_LOCK {1} \
-CONFIG.HAS_PROT {1} \
-CONFIG.HAS_QOS {1} \
+CONFIG.HAS_CACHE {0} \
+CONFIG.HAS_LOCK {0} \
+CONFIG.HAS_PROT {0} \
+CONFIG.HAS_QOS {0} \
 CONFIG.HAS_REGION {0} \
 CONFIG.HAS_RRESP {1} \
 CONFIG.HAS_WSTRB {1} \
 CONFIG.ID_WIDTH {6} \
-CONFIG.MAX_BURST_LENGTH {16} \
+CONFIG.MAX_BURST_LENGTH {256} \
 CONFIG.NUM_READ_OUTSTANDING {8} \
 CONFIG.NUM_READ_THREADS {1} \
 CONFIG.NUM_WRITE_OUTSTANDING {8} \
 CONFIG.NUM_WRITE_THREADS {1} \
-CONFIG.PROTOCOL {AXI3} \
+CONFIG.PROTOCOL {AXI4} \
 CONFIG.READ_WRITE_MODE {READ_WRITE} \
 CONFIG.RUSER_BITS_PER_BYTE {0} \
 CONFIG.RUSER_WIDTH {0} \
 CONFIG.SUPPORTS_NARROW_BURST {1} \
 CONFIG.WUSER_BITS_PER_BYTE {0} \
 CONFIG.WUSER_WIDTH {0} \
-] $S_AXI_GP0
+] $S_AXI_ACC
+}
+
 
 set gpio_rtl_0 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:gpio_rtl:1.0 gpio_rtl_0 ]
 
@@ -642,15 +651,29 @@ set axi_interconnect_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_interco
 set axi_gpio_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_gpio:2.0 axi_gpio_0 ]
 set_property CONFIG.C_IS_DUAL {1} $axi_gpio_0
 
+# Create instance: smartconnect_0 (accelerator AXI4 buses -> PS7 S_AXI_GP0, AXI4 to AXI3 and ID handling done by the IP)
+set smartconnect_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 smartconnect_0 ]
+set_property -dict [ list \
+CONFIG.NUM_SI $NB_ACC \
+CONFIG.NUM_MI {1} \
+] $smartconnect_0
+
 # Create ports
 set FCLK_CLK0 [ create_bd_port -dir O -type clk FCLK_CLK0 ]
+set ASSOCIATED_BUSIF M_AXI_GP0
+for {set i 0} {$i < $NB_ACC} {incr i} {
+append ASSOCIATED_BUSIF ":S_AXI_ACC$i"
+}
 set_property -dict [ list \
-CONFIG.ASSOCIATED_BUSIF {M_AXI_GP0:S_AXI_GP0} \
+CONFIG.ASSOCIATED_BUSIF $ASSOCIATED_BUSIF \
 ] $FCLK_CLK0
 set peripheral_aresetn [ create_bd_port -dir O -from 0 -to 0 -type rst peripheral_aresetn ]
 
 # Create interface connections
-connect_bd_intf_net -intf_net S_AXI_GP0_1 [get_bd_intf_ports S_AXI_GP0] [get_bd_intf_pins processing_system7/S_AXI_GP0]
+for {set i 0} {$i < $NB_ACC} {incr i} {
+connect_bd_intf_net -intf_net S_AXI_ACC${i}_1 [get_bd_intf_ports S_AXI_ACC$i] [get_bd_intf_pins smartconnect_0/[format "S%02d_AXI" $i]]
+}
+connect_bd_intf_net -intf_net smartconnect_0_M00_AXI [get_bd_intf_pins smartconnect_0/M00_AXI] [get_bd_intf_pins processing_system7/S_AXI_GP0]
 connect_bd_intf_net -intf_net axi_gpio_0_GPIO [get_bd_intf_ports gpio_rtl_0] [get_bd_intf_pins axi_gpio_0/GPIO]
 connect_bd_intf_net -intf_net axi_gpio_0_GPIO2 [get_bd_intf_ports gpio_rtl_1] [get_bd_intf_pins axi_gpio_0/GPIO2]
 connect_bd_intf_net -intf_net axi_interconnect_0_M00_AXI [get_bd_intf_ports M_AXI_GP0] [get_bd_intf_pins axi_interconnect_0/M00_AXI]
@@ -658,17 +681,17 @@ connect_bd_intf_net -intf_net axi_interconnect_0_M01_AXI [get_bd_intf_pins axi_g
 connect_bd_intf_net -intf_net processing_system7_M_AXI_GP0 [get_bd_intf_pins processing_system7/M_AXI_GP0] [get_bd_intf_pins axi_interconnect_0/S00_AXI]
 
 # Create port connections
-connect_bd_net -net proc_sys_reset_peripheral_aresetn [get_bd_pins proc_sys_reset/peripheral_aresetn] [get_bd_ports peripheral_aresetn] [get_bd_pins axi_interconnect_0/ARESETN] [get_bd_pins axi_interconnect_0/M00_ARESETN] [get_bd_pins axi_interconnect_0/M01_ARESETN] [get_bd_pins axi_interconnect_0/S00_ARESETN] [get_bd_pins axi_gpio_0/s_axi_aresetn]
-connect_bd_net -net processing_system7_FCLK_CLK0 [get_bd_pins processing_system7/FCLK_CLK0] [get_bd_pins processing_system7/M_AXI_GP0_ACLK] [get_bd_pins processing_system7/S_AXI_GP0_ACLK] [get_bd_pins proc_sys_reset/slowest_sync_clk] [get_bd_ports FCLK_CLK0] [get_bd_pins axi_gpio_0/s_axi_aclk] [get_bd_pins axi_interconnect_0/ACLK] [get_bd_pins axi_interconnect_0/M00_ACLK] [get_bd_pins axi_interconnect_0/M01_ACLK] [get_bd_pins axi_interconnect_0/S00_ACLK]
+connect_bd_net -net proc_sys_reset_peripheral_aresetn [get_bd_pins proc_sys_reset/peripheral_aresetn] [get_bd_ports peripheral_aresetn] [get_bd_pins axi_interconnect_0/ARESETN] [get_bd_pins axi_interconnect_0/M00_ARESETN] [get_bd_pins axi_interconnect_0/M01_ARESETN] [get_bd_pins axi_interconnect_0/S00_ARESETN] [get_bd_pins axi_gpio_0/s_axi_aresetn] [get_bd_pins smartconnect_0/aresetn]
+connect_bd_net -net processing_system7_FCLK_CLK0 [get_bd_pins processing_system7/FCLK_CLK0] [get_bd_pins processing_system7/M_AXI_GP0_ACLK] [get_bd_pins processing_system7/S_AXI_GP0_ACLK] [get_bd_pins proc_sys_reset/slowest_sync_clk] [get_bd_ports FCLK_CLK0] [get_bd_pins axi_gpio_0/s_axi_aclk] [get_bd_pins axi_interconnect_0/ACLK] [get_bd_pins axi_interconnect_0/M00_ACLK] [get_bd_pins axi_interconnect_0/M01_ACLK] [get_bd_pins axi_interconnect_0/S00_ACLK] [get_bd_pins smartconnect_0/aclk]
 connect_bd_net -net processing_system7_FCLK_RESET0_N [get_bd_pins processing_system7/FCLK_RESET0_N] [get_bd_pins proc_sys_reset/ext_reset_in]
 
 # Create address segments
 assign_bd_address -offset 0x43C00000 -range 0x00010000 -target_address_space [get_bd_addr_spaces processing_system7/Data] [get_bd_addr_segs M_AXI_GP0/Reg] -force
-assign_bd_address -offset 0x00000000 -range 0x20000000 -target_address_space [get_bd_addr_spaces S_AXI_GP0] [get_bd_addr_segs processing_system7/S_AXI_GP0/GP0_DDR_LOWOCM] -force
+for {set i 0} {$i < $NB_ACC} {incr i} {
+assign_bd_address -offset 0x00000000 -range 0x20000000 -target_address_space [get_bd_addr_spaces S_AXI_ACC$i] [get_bd_addr_segs processing_system7/S_AXI_GP0/GP0_DDR_LOWOCM] -force
+}
 
 assign_bd_address -offset 0x41200000 -range 0x00010000 -target_address_space [get_bd_addr_spaces processing_system7/Data] [get_bd_addr_segs axi_gpio_0/S_AXI/Reg] -force
 
 validate_bd_design
 save_bd_design
-
-
