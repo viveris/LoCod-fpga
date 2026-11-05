@@ -142,7 +142,7 @@ architecture Behavioral of locod_top is
 
 
 -- Constants
-constant NB_REGISTERS_OUT : integer := (2*NB_ACCELERATORS)+1;
+constant NB_REGISTERS_OUT : integer := (2*NB_ACCELERATORS)+2;
 constant NB_REGISTERS_IN : integer := NB_ACCELERATORS+1;
 
 -- AXI Lite signals between AXI to AXIL Adapter and AXI Reg
@@ -343,10 +343,10 @@ port map(
 --port map(
 --	clk					    => clk_i,
 --	rst 				    => rstn_i,
---	start 				    => registers_out(0)(2*${ACC_NUM}),
---  reset 				    => registers_out(0)(2*${ACC_NUM}+1),
---  param 				    => registers_out(2*${ACC_NUM}+1),
---  result  			    => registers_out(2*${ACC_NUM}+1+1),
+--	start 				    => registers_out(0)(${ACC_NUM}),
+--  reset 				    => registers_out(1)(${ACC_NUM}),
+--  param 				    => registers_out(2*${ACC_NUM}+1+1),
+--  result  			    => registers_out(2*${ACC_NUM}+1+1+1),
 --  status_end_process 	    => registers_in(0)(${ACC_NUM}),
 --  duration_count_latched  => registers_in(${ACC_NUM}+1),
 --	M_AXI_out               => M_AXIL_out_array(i),
